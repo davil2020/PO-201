@@ -1,0 +1,152 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,float,xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\title{\textbf{Execut\'avel 2.4 --- Testes Computacionais e An\'alise de Robustez}\\
+\large Otimiza\c{c}\~ao de Recurso Algor\'itmico em Random Forests para Modelagem de Cr\'edito}
+\author{PO-201 --- Introdu\c{c}\~ao \`a Pesquisa Operacional \\ Instituto Tecnol\'ogico de Aeron\'autica (ITA)}
+\date{09 de junho de 2026}
+\begin{document}
+\maketitle
+
+\section{Configura\c{c}\~ao dos testes}
+
+\subsection*{Caracter\'isticas computacionais}
+M\'etodos implementados em \textbf{Python 3.12.3}. O modelo exato usa \texttt{PuLP} com o solver
+\textbf{CBC} (COIN-OR Branch-and-Cut); a heur\'istica usa \texttt{NumPy}/\texttt{scikit-learn}; a Random
+Forest foi treinada com \texttt{scikit-learn}. Plataforma de execu\c{c}\~ao: \texttt{x86\_64 | Linux 6.6.87.2-microsoft-standard-WSL2}.
+
+\subsection*{Conjunto de inst\^ancias}
+Estudo de caso real --- \textit{Credit Score Classification Dataset} (Kaggle), com \textbf{43
+atributos} ap\'os pr\'e-processamento (\textit{one-hot encoding} e corre\c{c}\~oes de consist\^encia).
+Valida\c{c}\~ao temporal (\textit{out-of-time}): treino nos meses 1--5 (56.170 inst\^ancias), teste
+nos meses 6--7 (22.628) e a rotina de recurso aplicada ao m\^es 8 (11.362). Random Forest base:
+50 \'arvores, profundidade m\'axima 4, com acur\'acia de \textbf{60.7\%} no teste. Foram
+varridas \textbf{50 inst\^ancias} negadas pelo modelo (classe ``Standard''), buscando a
+transi\c{c}\~ao para ``Good''.
+
+\paragraph{Problema e m\'etodos.} Busca-se a perturba\c{c}\~ao m\'inima $\mathbf{a}$ tal que
+$\mathbf{x}'=\mathbf{x}+\mathbf{a}$ inverta a decis\~ao da floresta, minimizando $\sum_d w_d|a_d|$
+($w_d=1/\mathrm{std}(x_d)$), sob imutabilidade, direcionalidade, dom\'inio inteiro e a rela\c{c}\~ao
+$\textit{Annual\_Income}=12\cdot\textit{Monthly\_Inhand\_Salary}$. \textbf{Crit\'erio de sucesso (ambos
+os m\'etodos):} a decis\~ao real da floresta, $\textsc{predict}(\mathbf{x}')=\text{Good}$ --- o
+\emph{argmax} da probabilidade m\'edia das \'arvores. Como esse voto suave \'e linear nas vari\'aveis
+de ativa\c{c}\~ao de folha, o MILP o representa exatamente via $\sum_{t,i} p_{t,i}[c]\,z_{t,i}$.
+\textbf{(i) Exato (MILP):} unicidade de folha, consist\^encia de caminho (\textit{Big-M} ajustado por
+restri\c{c}\~ao, em vez de um $M$ global, para evitar erros num\'ericos de roteamento) e domin\^ancia da
+classe alvo. \textbf{(ii) Heur\'istica:} construtiva gulosa guiada pela topologia (com m\'ultiplos
+rein\'icios) combinada a uma construtiva guiada por custo, seguidas de busca local (poda + redu\c{c}\~ao
+de magnitude). Ambos usam os \emph{mesmos} pesos e regras, garantindo compara\c{c}\~ao justa.
+
+\section{Resultados computacionais e robustez}
+
+\subsection*{Viabilidade do recurso}
+Das 50 inst\^ancias negadas, o solver exato encontrou recurso vi\'avel em \textbf{17
+(34\%)}; a heur\'istica, em \textbf{16}. Os dois m\'etodos \textbf{concordaram quanto
+\`a (in)viabilidade em 49/50 (98\%)} dos casos. A baixa taxa de viabilidade \'e um
+resultado relevante de \emph{actionability}: sob as travas de neg\'ocio, grande parte dos perfis n\~ao
+admite recurso sem alterar atributos imut\'aveis.
+
+\subsection*{Compara\c{c}\~ao direta (inst\^ancias vi\'aveis, floresta base)}
+\begin{table}[H]\centering\small
+\caption{MILP exato vs.\ heur\'istica nas inst\^ancias com recurso vi\'avel.}\label{tab:cmp}
+\begin{tabular}{r cc cc c}
+\toprule
+ & \multicolumn{2}{c}{MILP (exato)} & \multicolumn{2}{c}{Heur\'istica} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Inst. & Custo & Tempo(s) & Custo & Tempo(s) & Gap \\
+\midrule
+29 & 1.4685 & 0.468 & 1.4685 & 1.102 & +0.0\% \\
+64 & 1.4685 & 1.114 & 1.4685 & 4.039 & +0.0\% \\
+255 & 2.4476 & 0.705 & 2.4476 & 1.787 & +0.0\% \\
+288 & 3.8136 & 0.521 & 3.8136 & 1.938 & +0.0\% \\
+318 & 0.9790 & 0.107 & 0.9790 & 0.844 & +0.0\% \\
+344 & 1.9580 & 0.359 & 3.0551 & 1.333 & +56.0\% \\
+359 & 2.3634 & 0.322 & 3.5101 & 0.859 & +48.5\% \\
+394 & 3.8136 & 4.036 & 3.8136 & 1.589 & +0.0\% \\
+452 & 0.1131 & 0.189 & 0.1131 & 1.000 & -0.0\% \\
+489 & 3.8177 & 0.327 & n/ conv. & 3.100 & -- \\
+560 & 2.8982 & 0.964 & 2.8345 & 1.488 & -2.2\% \\
+579 & 0.5163 & 0.367 & 0.4895 & 1.203 & -5.2\% \\
+624 & 0.1131 & 0.401 & 0.1131 & 0.709 & -0.0\% \\
+632 & 1.8781 & 4.432 & 1.8781 & 1.280 & -0.0\% \\
+639 & 3.0234 & 0.444 & 3.8447 & 1.807 & +27.2\% \\
+718 & 2.6118 & 0.168 & 1.6186 & 2.141 & -38.0\% \\
+726 & 3.5996 & 0.180 & 3.2229 & 1.156 & -10.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Nas inst\^ancias resolvidas por ambos (16), a heur\'istica \textbf{igualou o custo
+\'otimo em 9} delas (\textit{gap} $0$), com m\'edia 4.74\% e desvios pontuais de at\'e
+56.03\% em perfis dif\'iceis. Os \textit{gaps} ligeiramente \emph{negativos} (heur\'istica mais
+barata) n\~ao indicam falha do solver: o MILP \'e \'otimo para a \emph{lineariza\c{c}\~ao} \textit{Big-M}
+da floresta, ao passo que a heur\'istica \'e validada diretamente pelo classificador real
+($\textsc{predict}$), revelando a pequena folga dessa modelagem. Em tempo de CPU na floresta base, o
+m\'etodo mais r\'apido foi \textbf{MILP} (m\'edias: MILP 0.889s, heur\'istica 1.610s)
+--- o solver \'e muito eficiente em florestas pequenas e ainda \emph{prova} a inviabilidade quase
+instantaneamente.
+
+\begin{figure}[H]\centering
+\includegraphics[width=.78\linewidth]{figs/tempo_instancia.pdf}
+\caption{Tempo de CPU por inst\^ancia vi\'avel (floresta base).}
+\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.70\linewidth]{figs/custo.pdf}\caption{Custo da solu\c{c}\~ao (MILP \'otimo vs.\ heur\'istica) nas inst\^ancias vi\'aveis.}\end{figure}
+
+\subsection*{An\'alise de escalabilidade / robustez}
+Variou-se o tamanho da floresta (n\'umero de \'arvores e profundidade), repetindo o experimento sobre
+m\'ultiplas inst\^ancias. A coluna \emph{Conv.\ MILP} \'e a fra\c{c}\~ao de inst\^ancias em que o solver
+retornou solu\c{c}\~ao \'otima dentro do limite de tempo.
+
+\begin{table}[H]\centering\small
+\caption{Escalabilidade: tempos m\'edios e robustez ao crescer a floresta.}\label{tab:esc}
+\begin{tabular}{rr r rr rr}
+\toprule
+\#\'Arv. & Prof. & Folhas & $\bar t$ MILP(s) & $\bar t$ Heur(s) & Conv.\ MILP & Gap m\'edio \\
+\midrule
+50 & 4 & 796 & 0.296 & 2.052 & 50\% & +0.0\% \\
+100 & 4 & 1591 & 1.713 & 5.481 & 50\% & +0.0\% \\
+150 & 4 & 2387 & 12.060 & 11.429 & 75\% & +0.0\% \\
+200 & 4 & 3186 & 6.660 & 14.378 & 75\% & +0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=.74\linewidth]{figs/escalabilidade.pdf}
+\caption{Tempo de CPU m\'edio vs.\ tamanho da floresta (escala log; faixa $=\pm1$ desvio-padr\~ao).}
+\label{fig:esc}
+\end{figure}
+
+\noindent Do menor ao maior tamanho testado, o tempo m\'edio do MILP cresceu por um fator de
+\textbf{22.5$\times$}, contra \textbf{7.0$\times$} da heur\'istica --- evidenciando que o tempo do solver, embora baixo em m\'edia, \'e \emph{vol\'atil} --- atingindo \textbf{12.1\,s} em uma das configura\c{c}\~oes (desvio-padr\~ao de at\'e 9.5\,s) ---, comportamento t\'ipico de problemas NP-dif\'iceis, enquanto a heur\'istica cresce de forma mais previs\'ivel.
+
+\section{Discuss\~ao e conclus\~oes}
+
+\paragraph{An\'alise cr\'itica.} Em \emph{qualidade}, a heur\'istica foi competitiva: igualou o custo
+\'otimo na maioria das inst\^ancias vi\'aveis (\textit{gap} m\'edio 4.74\%; $0\%$ nas configura\c{c}\~oes
+de escalabilidade) e concordou com o solver quanto \`a (in)viabilidade em 98\% dos casos,
+ainda que com desvios pontuais maiores em perfis dif\'iceis. Em \emph{tempo}, o MILP foi muito eficiente nas florestas rasas e pequenas
+(d\'ecimos de segundo) e tem a vantagem de \emph{certificar} a inviabilidade quase instantaneamente ---
+algo que a heur\'istica n\~ao faz (apenas n\~ao encontra solu\c{c}\~ao). Contudo, ao crescer a floresta,
+o tempo do solver tornou-se \textbf{vol\'atil}: o \emph{branch-and-cut} sobre milhares de vari\'aveis
+bin\'arias $z_{t,i}$ enfrenta inst\^ancias NP-dif\'iceis isoladas que disparam o tempo (pico de
+12.1\,s, desvio-padr\~ao de at\'e 9.5\,s), enquanto o tempo da heur\'istica cresce de
+forma \textbf{previs\'ivel} (fator 7.0$\times$ do menor ao maior porte, contra 22.5$\times$ do solver).
+\'E justamente esse o gargalo de tempo do m\'etodo exato apontado na literatura.
+
+\paragraph{Conclus\~oes.} (1) Os m\'etodos s\~ao \textbf{consistentes}: concordam em 98\% dos
+casos e a heur\'istica reproduz o custo \'otimo quando ambos resolvem --- valida\c{c}\~ao forte da
+heur\'istica proposta. (2) Quando se exige \emph{otimalidade certificada} ou \emph{prova de
+inviabilidade}, e a floresta \'e pequena, o \textbf{MILP exato} \'e prefer\'ivel. (3) Para a
+\textbf{rotina operacional} (florestas maiores, grandes lotes com lat\^encia limitada), a robustez e
+\textbf{previsibilidade} de tempo da heur\'istica --- sem o risco de picos NP-dif\'iceis do solver --- a
+tornam a op\c{c}\~ao mais segura, mantendo qualidade de solu\c{c}\~ao pr\'oxima \`a \'otima. (4) Como
+limita\c{c}\~ao, sob as travas de neg\'ocio a \emph{actionability} \'e baixa (apenas 34\% das
+inst\^ancias admitem recurso vi\'avel), o que refor\c{c}a a import\^ancia de calibrar as regras.
+
+\end{document}

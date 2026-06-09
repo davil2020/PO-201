@@ -1,0 +1,26 @@
+# Ambiente virtual Python (grande, recriável)
+.venv/
+__pycache__/
+*.pyc
+
+# Artefatos de build do LaTeX (mantém .tex e .pdf)
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.out
+relatorio/*.toc
+
+# Dados brutos do Kaggle (baixar separadamente; ver README)
+*.zip
+po201_data/
+
+# Sistema
+.DS_Store
+
+# Internos do harness
+.claude/
+
+# Repo LaTeX do artigo (Overleaf, repo proprio)
+69cbdc680569461689c89f71/
+
+# Notas internas de trabalho (manter local)
+CLAUDE.md

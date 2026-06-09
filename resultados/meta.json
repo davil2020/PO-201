@@ -1,0 +1,16 @@
+{
+  "acuracia_teste": 0.6074332685168817,
+  "n_treino": 56170,
+  "n_teste": 22628,
+  "n_val": 11362,
+  "n_features": 43,
+  "rf_base": {
+    "n_estimators": 50,
+    "max_depth": 4,
+    "random_state": 42
+  },
+  "n_scan": 50,
+  "milp_viaveis": 17,
+  "heur_viaveis": 16,
+  "concordancia": 49
+}
